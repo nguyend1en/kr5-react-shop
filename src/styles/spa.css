@@ -144,3 +144,83 @@
     animation: none;
   }
 }
+
+/* ----- Избранное ----- */
+.site-nav__badge {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: var(--color-gold-ink);
+  background-color: var(--color-gold);
+  border-radius: var(--radius-pill);
+}
+
+.favorites-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.theme-toggle {
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* ----- Светлая тема: те же компоненты КР №3–4, другие значения переменных ----- */
+[data-theme="light"] {
+  --color-bg: #f3f5f8;
+  --color-bg-soft: #e9edf2;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef2f6;
+  --color-line: #d8dfe7;
+  --color-line-strong: #b7c2ce;
+  --color-text: #111821;
+  --color-muted: #536173;
+  --color-accent: #0a8f72;
+  --color-accent-strong: #087a61;
+  --color-accent-ink: #ffffff;
+  --color-accent-glow: rgba(10, 143, 114, 0.22);
+  --color-gold: #b06800;
+  --color-gold-ink: #ffffff;
+  --color-success: #12804a;
+  --color-danger: #c53030;
+
+  color-scheme: light;
+}
+
+[data-theme="light"] body {
+  background-image:
+    radial-gradient(900px 500px at 85% -10%, rgba(10, 143, 114, 0.08), transparent 70%),
+    linear-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+}
+
+[data-theme="light"] .site-header {
+  background-color: rgba(243, 245, 248, 0.86);
+}
+
+[data-theme="light"] .site-header--scrolled {
+  background-color: rgba(243, 245, 248, 0.96);
+}
+
+[data-theme="light"] .button--secondary {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+[data-theme="light"] .js .product-card__fav {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="light"] .order-dialog::backdrop {
+  background-color: rgba(17, 24, 33, 0.55);
+}
+

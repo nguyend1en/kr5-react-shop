@@ -8,11 +8,13 @@ const NAV = [
   { to: '/', label: 'Главная', end: true },
   { to: '/catalog', label: 'Каталог' },
   { to: '/#kits', label: 'Наборы', hash: true },
+  { to: '/favorites', label: 'Избранное' },
+  { to: '/order', label: 'Заявка' },
   { to: '/contacts', label: 'Контакты' },
 ];
 
 export default function Header() {
-  const { cartCount } = useShop();
+  const { cartCount, favorites, theme, toggleTheme } = useShop();
   const { user } = useAccount();
   const { pathname, hash } = useLocation();
   // меню запоминает страницу, на которой его открыли: после перехода оно закрыто
@@ -51,6 +53,15 @@ export default function Header() {
             <span className="site-header__name">PIN<span className="site-header__name-accent">OUT</span></span>
           </Link>
           <div className="header-actions">
+            <button
+              className="header-actions__link theme-toggle"
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+              title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+            >
+              <SvgIcon id={theme === 'dark' ? 'icon-sun' : 'icon-moon'} size={22} strokeWidth={2} className="header-actions__icon" />
+            </button>
             <Link className="header-actions__link" to="/cart">
               <SvgIcon id="icon-bag" size={22} strokeWidth={2} className="header-actions__icon" />
               <span className="header-actions__text">Корзина</span>
@@ -87,6 +98,7 @@ export default function Header() {
                       end={item.end}
                     >
                       {item.label}
+                      {item.to === '/favorites' && favorites.length > 0 && <span className="site-nav__badge">{favorites.length}</span>}
                     </NavLink>
                   )}
                 </li>

@@ -6,7 +6,7 @@ import { DELIVERY, MAX_QTY, PROMOS } from '../utils/cartUtils.js';
 // Общее состояние магазина: корзина, избранное, доставка и промокод.
 // Хранится в контексте, чтобы шапка, каталог, корзина и оформление видели одни данные,
 // и синхронизируется с localStorage.
-const KEYS = { cart: 'pinout-spa-cart', favorites: 'pinout-spa-favorites', checkout: 'pinout-spa-checkout' };
+const KEYS = { cart: 'pinout-spa-cart', favorites: 'pinout-spa-favorites', checkout: 'pinout-spa-checkout', theme: 'pinout-spa-theme' };
 
 function readCheckout() {
   const state = readStorage(KEYS.checkout, {});
@@ -20,6 +20,8 @@ export function ShopProvider({ children }) {
   const [cart, setCart] = useState(() => readStorage(KEYS.cart, []));
   const [favorites, setFavorites] = useState(() => readStorage(KEYS.favorites, []));
   const [checkout, setCheckout] = useState(readCheckout);
+  // тема: тёмная (как в КР №3–4) или светлая; выбор сохраняется
+  const [theme, setTheme] = useState(() => readStorage(KEYS.theme, 'dark'));
 
   // любое изменение сразу сохраняется в браузере
   useEffect(() => {
@@ -31,6 +33,10 @@ export function ShopProvider({ children }) {
   useEffect(() => {
     writeStorage(KEYS.checkout, checkout);
   }, [checkout]);
+  useEffect(() => {
+    writeStorage(KEYS.theme, theme);
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   // добавить товар: возвращает false, если достигнут лимит 10 штук
   const addToCart = useCallback((id, count = 1) => {
@@ -59,6 +65,7 @@ export function ShopProvider({ children }) {
   }, []);
   const setDelivery = useCallback((delivery) => setCheckout((state) => ({ ...state, delivery })), []);
   const setPromo = useCallback((promo) => setCheckout((state) => ({ ...state, promo })), []);
+  const toggleTheme = useCallback(() => setTheme((value) => (value === 'dark' ? 'light' : 'dark')), []);
 
   const value = useMemo(() => ({
     cart,
@@ -72,7 +79,9 @@ export function ShopProvider({ children }) {
     checkout,
     setDelivery,
     setPromo,
-  }), [cart, addToCart, setQty, removeFromCart, replaceCart, favorites, toggleFavorite, checkout, setDelivery, setPromo]);
+    theme,
+    toggleTheme,
+  }), [cart, addToCart, setQty, removeFromCart, replaceCart, favorites, toggleFavorite, checkout, setDelivery, setPromo, theme, toggleTheme]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
