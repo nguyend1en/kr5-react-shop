@@ -1,12 +1,12 @@
-// Функции для работы с товарами: формат цены, скидка, поиск, фильтр,
+// Функции для работы с товарами: формат цены, скидка, поиск, фильтры,
 // сортировка, пагинация. Чистые функции — без React, их легко проверить.
 
-export const CATEGORIES = [
-  { id: 'mcu', title: 'Микроконтроллеры', text: 'ESP32, Arduino, Raspberry Pi Pico' },
-  { id: 'sbc', title: 'Raspberry Pi', text: 'Одноплатные компьютеры и камеры' },
-  { id: 'sensors', title: 'Датчики и дисплеи', text: 'Температура, давление, OLED' },
-  { id: 'kits', title: 'Наборы', text: 'Всё для первого проекта' },
-];
+export const CATEGORIES = {
+  mcu: 'Микроконтроллеры',
+  sbc: 'Raspberry Pi',
+  sensors: 'Датчики и дисплеи',
+  kits: 'Наборы',
+};
 
 export const SORT_OPTIONS = [
   { value: 'default', label: 'По умолчанию' },
@@ -16,15 +16,31 @@ export const SORT_OPTIONS = [
   { value: 'rating-desc', label: 'По рейтингу' },
 ];
 
+export const PRICE_OPTIONS = [
+  { value: 0, label: 'Любая' },
+  { value: 1000, label: 'до 1 000 ₽' },
+  { value: 5000, label: 'до 5 000 ₽' },
+];
+
 export const PAGE_SIZE = 6;
 
+export const DEFAULT_FILTERS = {
+  query: '',
+  category: 'all',
+  maxPrice: 0,
+  wifi: false,
+  ble: false,
+  inStock: false,
+  onlyFavs: false,
+  sort: 'default',
+};
+
 export function getCategoryTitle(categoryId) {
-  const category = CATEGORIES.find((item) => item.id === categoryId);
-  return category ? category.title : 'Другое';
+  return CATEGORIES[categoryId] || 'Другое';
 }
 
 // 8490 -> «8 490 ₽»
-export function formatPrice(value) {
+export function formatRub(value) {
   return `${Number(value).toLocaleString('ru-RU')} ₽`;
 }
 
@@ -43,18 +59,17 @@ export function getDiscountPercent(product) {
   return Math.round((1 - product.price / product.oldPrice) * 100);
 }
 
-export function getStatusText(product) {
-  return product.isAvailable ? 'В наличии' : 'Нет в наличии';
-}
-
-// поиск, категория, наличие, избранное — товар остаётся, если подходит под все условия
-export function filterProducts(products, { query = '', category = 'all', onlyAvailable = false, favoriteIds = null }) {
-  const text = query.trim().toLowerCase();
-  return products.filter((product) => {
-    if (text && !product.title.toLowerCase().includes(text)) return false;
-    if (category !== 'all' && product.category !== category) return false;
-    if (onlyAvailable && !product.isAvailable) return false;
-    if (favoriteIds && !favoriteIds.includes(product.id)) return false;
+// фильтрация: товар остаётся, если подходит под все условия
+export function filterProducts(products, filters, favIds = []) {
+  const query = filters.query.trim().toLowerCase();
+  return products.filter((item) => {
+    if (query && !item.title.toLowerCase().includes(query)) return false;
+    if (filters.category !== 'all' && item.category !== filters.category) return false;
+    if (filters.maxPrice && item.price > filters.maxPrice) return false;
+    if (filters.wifi && !item.tags.includes('wifi')) return false;
+    if (filters.ble && !item.tags.includes('ble')) return false;
+    if (filters.inStock && !item.isAvailable) return false;
+    if (filters.onlyFavs && !favIds.includes(item.id)) return false;
     return true;
   });
 }
@@ -66,7 +81,11 @@ const SORTERS = {
   'rating-desc': (a, b) => b.rating - a.rating,
 };
 
-// сортировка копии массива: исходный массив и состояние React не меняются
+export function isSort(value) {
+  return value in SORTERS;
+}
+
+// сортировка копии массива — исходный массив и состояние React не меняются
 export function sortProducts(products, sort) {
   const sorter = SORTERS[sort];
   return sorter ? [...products].sort(sorter) : [...products];
@@ -80,6 +99,11 @@ export function paginate(items, page, pageSize = PAGE_SIZE) {
   return { pages, current, items: items.slice(start, start + pageSize) };
 }
 
-export function imageUrl(product, size = 480, format = 'webp') {
-  return `${import.meta.env.BASE_URL}images/products/${product.slug}-${size}.${format}`;
+// путь к файлам из папки public с учётом адреса сайта (/ или /kr5-react-shop/)
+export function publicUrl(path) {
+  return `${import.meta.env.BASE_URL}${path}`;
+}
+
+export function imageUrl(product, size = 480, format = 'jpg') {
+  return publicUrl(`images/products/${product.slug}-${size}.${format}`);
 }

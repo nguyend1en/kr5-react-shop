@@ -1,49 +1,59 @@
-// Расчёт корзины: количество, сумма, скидка по промокоду, доставка, итог.
+// Расчёт заказа из КР №4: товары, скидка на товары, промокод, доставка, итог.
 
 export const MAX_QTY = 10;
 export const FREE_DELIVERY_FROM = 5000;
-export const DELIVERY_PRICE = 300;
 
-export const PROMOS = {
-  ESP10: { title: '−10% на заказ', percent: 10, minTotal: 0 },
-  PINOUT500: { title: '−500 ₽ от 3 000 ₽', amount: 500, minTotal: 3000 },
+export const DELIVERY = {
+  courier: { label: 'Курьер по Москве', price: 300, note: '300 ₽, от 5 000 ₽ — бесплатно' },
+  pickup: { label: 'Пункт выдачи на Мясницкой', price: 0, note: 'бесплатно' },
+  locker: { label: 'Постамат или почта', price: 150, note: '150 ₽, от 5 000 ₽ — бесплатно' },
 };
 
-// строки корзины: { product, qty, sum } — данные товара берутся из каталога
-export function getCartLines(items, products) {
-  return items
+export const PROMOS = {
+  ESP10: { label: 'ESP10 (−10%)', percent: 10, minTotal: 0 },
+  PINOUT500: { label: 'PINOUT500 (−500 ₽)', amount: 500, minTotal: 3000 },
+};
+
+export const PAYMENTS = {
+  card: 'Карта онлайн',
+  sbp: 'СБП',
+  cash: 'При получении',
+  invoice: 'Счёт для организации',
+};
+
+// строки корзины: { product, qty } — цена и название берутся из каталога
+export function getCartLines(cart, products) {
+  return cart
     .map((item) => {
       const product = products.find((p) => p.id === item.id);
-      return product ? { product, qty: item.qty, sum: product.price * item.qty } : null;
+      return product ? { product, qty: item.qty } : null;
     })
     .filter(Boolean);
 }
 
-export function calcCart(lines, promoCode) {
-  const count = lines.reduce((total, line) => total + line.qty, 0);
-  const subtotal = lines.reduce((total, line) => total + line.sum, 0);
-  const promo = PROMOS[promoCode];
-  let discount = 0;
+// все суммы заказа в одном месте — их используют корзина, оформление и история заказов
+export function calcTotals(lines, checkout) {
+  const qty = lines.reduce((sum, line) => sum + line.qty, 0);
+  const full = lines.reduce((sum, line) => sum + (line.product.oldPrice || line.product.price) * line.qty, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
+  const promo = PROMOS[checkout.promo];
+  let promoDiscount = 0;
   if (promo && subtotal >= promo.minTotal) {
-    discount = promo.percent ? Math.round((subtotal * promo.percent) / 100) : promo.amount;
+    promoDiscount = promo.percent ? Math.round((subtotal * promo.percent) / 100) : promo.amount;
   }
-  const delivery = subtotal === 0 || subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_PRICE;
+  const delivery = DELIVERY[checkout.delivery] || DELIVERY.courier;
+  const deliveryFree = subtotal >= FREE_DELIVERY_FROM || subtotal === 0;
+  const deliveryCost = deliveryFree ? 0 : delivery.price;
   return {
-    count,
+    qty,
+    full,
+    productDiscount: full - subtotal,
     subtotal,
-    discount,
+    promo: promo && promoDiscount > 0 ? promo : null,
+    promoDiscount,
     delivery,
-    total: subtotal - discount + delivery,
-    toFreeDelivery: Math.max(0, FREE_DELIVERY_FROM - subtotal),
-    promoApplied: Boolean(promo && discount > 0),
+    deliveryCost,
+    freeLeft: Math.max(FREE_DELIVERY_FROM - subtotal, 0),
+    total: Math.max(subtotal - promoDiscount, 0) + deliveryCost,
   };
-}
-
-// проверка промокода: возвращает текст ошибки или пустую строку
-export function checkPromo(code, subtotal) {
-  const promo = PROMOS[code];
-  if (!code) return 'Введите промокод';
-  if (!promo) return 'Такого промокода нет';
-  if (subtotal < promo.minTotal) return `Промокод действует от ${promo.minTotal.toLocaleString('ru-RU')} ₽`;
-  return '';
 }
