@@ -1,107 +1,133 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useProduct } from '../hooks/useProducts.js';
+import { useProduct, useProducts } from '../hooks/useProducts.js';
 import { useShop } from '../hooks/useShop.js';
-import { EmptyState, ErrorMessage } from '../components/StatusViews.jsx';
-import Icon from '../components/Icon.jsx';
-import {
-  formatPrice, getCategoryTitle, getDiscountPercent, getStatusText, imageUrl,
-} from '../utils/productUtils.js';
+import { useCartActions } from '../hooks/useCartActions.js';
+import { ProductBadge, ProductPicture } from '../components/ProductCard.jsx';
+import { pulse } from '../utils/pulse.js';
+import ProductList from '../components/ProductList.jsx';
+import Esp32Extras from '../components/Esp32Extras.jsx';
+import QuickOrderDialog from '../components/QuickOrderDialog.jsx';
+import SvgIcon from '../components/SvgIcon.jsx';
+import { Breadcrumbs, EmptyState, ErrorMessage } from '../components/StatusViews.jsx';
+import { formatRub, getCategoryTitle, getDiscountPercent } from '../utils/productUtils.js';
 
-// Страница товара: id берётся из параметра маршрута /catalog/:productId.
+// Страница товара: id берётся из параметра маршрута /catalog/:productId (useParams).
 export default function ProductPage() {
   const { productId } = useParams();
   const { product, loading, error, reload } = useProduct(productId);
-  const { addToCart, cart, favorites, toggleFavorite } = useShop();
+  const { products } = useProducts();
+  const { favorites } = useShop();
+  const { addProduct, toggleFav } = useCartActions();
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   if (loading) {
     return (
-      <section className="container page" role="status" aria-live="polite">
-        <div className="product-page product-page--loading" aria-hidden="true">
-          <div className="skeleton skeleton--hero" />
-          <div>
-            <div className="skeleton skeleton--line" />
-            <div className="skeleton skeleton--line skeleton--short" />
-            <div className="skeleton skeleton--button" />
-          </div>
-        </div>
+      <div className="product-detail product-detail--loading" role="status" aria-live="polite">
         <span className="visually-hidden">Загрузка товара…</span>
-      </section>
+        <div className="skeleton skeleton--hero" aria-hidden="true" />
+        <div aria-hidden="true">
+          <div className="skeleton skeleton--line" />
+          <div className="skeleton skeleton--line skeleton--short" />
+          <div className="skeleton skeleton--button" />
+        </div>
+      </div>
     );
   }
 
-  if (error) {
-    return <section className="container page"><ErrorMessage titleAs="h1" message={error} onRetry={reload} /></section>;
-  }
+  if (error) return <ErrorMessage titleAs="h1" message={error} onRetry={reload} />;
 
   if (!product) {
     return (
-      <section className="container page">
+      <>
+        <Breadcrumbs items={[{ to: '/', label: 'Главная' }, { to: '/catalog', label: 'Каталог' }, { label: 'Товар не найден' }]} />
         <EmptyState titleAs="h1" title="Товар не найден" text={`Товара с номером «${productId}» нет в каталоге. Возможно, ссылка устарела.`} action={{ to: '/catalog', label: 'Вернуться в каталог' }} />
-      </section>
+      </>
     );
   }
 
   const discount = getDiscountPercent(product);
-  const inCart = cart.find((item) => item.id === product.id);
-  const isFavorite = favorites.includes(product.id);
+  const isFav = favorites.includes(product.id);
+  const similar = product.id === 1
+    ? products.filter((item) => [4, 3, 5].includes(item.id))
+    : products.filter((item) => item.id !== product.id && item.isAvailable).slice(0, 3);
 
   return (
-    <section className="container page" aria-labelledby="product-title">
-      <nav className="breadcrumbs" aria-label="Хлебные крошки">
-        <Link to="/">Главная</Link>
-        <Link to="/catalog">Каталог</Link>
-        <Link to={`/category/${product.category}`}>{getCategoryTitle(product.category)}</Link>
-        <span aria-current="page">{product.title}</span>
-      </nav>
+    <>
+      <Breadcrumbs items={[
+        { to: '/', label: 'Главная' },
+        { to: `/category/${product.category}`, label: getCategoryTitle(product.category) },
+        { label: product.title },
+      ]} />
 
-      <article className="product-page">
-        <div className="product-page__media">
-          <picture>
-            <source type="image/webp" srcSet={`${imageUrl(product, 480)} 480w, ${imageUrl(product, 960)} 960w`} sizes="(min-width: 900px) 560px, 100vw" />
-            <img src={imageUrl(product, 960, 'jpg')} alt={product.title} width="960" height="640" />
-          </picture>
-          {discount > 0 && <span className="badge badge--sale">−{discount}%</span>}
+      <article className="product-detail">
+        <div className="product-detail__media">
+          <ProductBadge product={product} />
+          <ProductPicture product={product} className="product-detail__image"
+            sizes="(min-width: 1024px) 640px, (min-width: 768px) 50vw, 100vw" width={960} height={640} eager />
         </div>
-
-        <div className="product-page__info">
-          <p className="card__category">{getCategoryTitle(product.category)}</p>
-          <h1 className="product-page__title" id="product-title">{product.title}</h1>
-          <p className="card__meta">
-            <span className={`status${product.isAvailable ? ' status--ok' : ' status--off'}`}>{getStatusText(product)}</span>
-            <span className="rating"><Icon name="star" size={14} /> {product.rating.toFixed(1)} из 5</span>
+        <div className="product-detail__info">
+          <p className="product-detail__category">{getCategoryTitle(product.category)}</p>
+          <h1 className="product-detail__title">{product.title}</h1>
+          <p className="product-card__rating">
+            <span className="product-card__star" aria-hidden="true">★</span> {product.rating.toFixed(1)} из 5
           </p>
-          <p className="product-page__text">{product.description}</p>
-
-          <p className="product-page__price">
-            {formatPrice(product.price)}
-            {product.oldPrice > 0 && <s className="card__old-price">{formatPrice(product.oldPrice)}</s>}
+          <p className="product-detail__description">{product.description}</p>
+          <ul className="product-card__specs" aria-label="Кратко о товаре">
+            {product.specs.map((spec) => <li className="product-card__spec" key={spec}>{spec}</li>)}
+          </ul>
+          <p className="product-detail__price">
+            {formatRub(product.price)}
+            {product.oldPrice > 0 && <> <s className="product-card__old-price"><span className="visually-hidden">Старая цена: </span>{formatRub(product.oldPrice)}</s></>}
           </p>
-          {discount > 0 && <p className="product-page__discount">Скидка {discount}% — экономия {formatPrice(product.oldPrice - product.price)}</p>}
-
-          <div className="product-page__actions">
-            <button className="button button--primary" type="button" disabled={!product.isAvailable} onClick={() => addToCart(product.id)}>
-              {!product.isAvailable ? 'Нет в наличии' : inCart ? `В корзине · ${inCart.qty} шт.` : 'Добавить в корзину'}
-            </button>
-            <Link className="button button--ghost" to={`/order?product=${product.id}`}>Оставить заявку</Link>
-            <button className={`fav-button fav-button--inline${isFavorite ? ' fav-button--active' : ''}`} type="button"
-              aria-pressed={isFavorite} onClick={() => toggleFavorite(product.id)}>
-              <Icon name="heart" /> {isFavorite ? 'В избранном' : 'В избранное'}
+          {discount > 0 && <p className="product-detail__discount">Скидка {discount}% — экономия {formatRub(product.oldPrice - product.price)}</p>}
+          <p className={`product-detail__status product-detail__status--${product.isAvailable ? 'available' : 'unavailable'}`}>
+            {product.isAvailable ? 'В наличии' : 'Нет в наличии — сообщим, когда появится'}
+          </p>
+          <div className="product-detail__actions">
+            <button className="button button--primary product-detail__cart" type="button" disabled={!product.isAvailable}
+              onClick={(event) => { addProduct(product); pulse(event.currentTarget); }}>В корзину</button>
+            <button className="button button--secondary product-detail__button" type="button" disabled={!product.isAvailable}
+              onClick={() => setDialogOpen(true)}>Купить в один клик</button>
+            <button className="catalog__fav-filter" type="button" aria-pressed={isFav} onClick={() => toggleFav(product)}>
+              <SvgIcon id="icon-heart" size={18} /> {isFav ? 'В избранном' : 'В избранное'}
             </button>
           </div>
-
-          <h2 className="product-page__subtitle">Характеристики</h2>
-          <dl className="specs">
-            <div><dt>Категория</dt><dd>{getCategoryTitle(product.category)}</dd></div>
-            {product.specs.map((spec, index) => (
-              <div key={spec}><dt>{index === 0 ? 'Особенности' : ''}</dt><dd>{spec}</dd></div>
-            ))}
-            <div><dt>Рейтинг</dt><dd>{product.rating.toFixed(1)} из 5</dd></div>
-            <div><dt>Гарантия</dt><dd>12 месяцев</dd></div>
-          </dl>
-
-          <Link className="back-link" to="/catalog"><Icon name="back" size={18} /> Назад в каталог</Link>
+          <p className="product-detail__links">
+            <Link className="cart-summary__back" to={`/order?product=${product.id}`}>Оформить заказ с консультацией</Link>
+            <Link className="cart-summary__back" to="/catalog">← Назад в каталог</Link>
+          </p>
         </div>
       </article>
-    </section>
+
+      <section className="section" aria-labelledby="specs-title">
+        <h2 className="section__title" id="specs-title">Характеристики</h2>
+        <div className="table-wrap" role="region" aria-labelledby="specs-caption" tabIndex={0}>
+          <table className="data-table">
+            <caption className="data-table__caption" id="specs-caption">Характеристики: {product.title}</caption>
+            <tbody>
+              <tr className="data-table__row"><th className="data-table__row-head" scope="row">Категория</th><td className="data-table__cell">{getCategoryTitle(product.category)}</td></tr>
+              {product.specs.map((spec, index) => (
+                <tr className="data-table__row" key={spec}><th className="data-table__row-head" scope="row">{index === 0 ? 'Особенности' : ''}</th><td className="data-table__cell">{spec}</td></tr>
+              ))}
+              <tr className="data-table__row"><th className="data-table__row-head" scope="row">Рейтинг</th><td className="data-table__cell">{product.rating.toFixed(1)} из 5</td></tr>
+              <tr className="data-table__row"><th className="data-table__row-head" scope="row">Наличие</th><td className="data-table__cell">{product.isAvailable ? 'В наличии' : 'Нет в наличии'}</td></tr>
+              <tr className="data-table__row"><th className="data-table__row-head" scope="row">Гарантия</th><td className="data-table__cell">12 месяцев</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {product.id === 1 && <Esp32Extras />}
+
+      {similar.length > 0 && (
+        <section className="section" aria-labelledby="similar-title">
+          <h2 className="section__title" id="similar-title" data-reveal>{product.id === 1 ? 'С этим покупают' : 'Другие товары'}</h2>
+          <ProductList products={similar} />
+        </section>
+      )}
+
+      <QuickOrderDialog product={product} open={dialogOpen} onClose={() => setDialogOpen(false)} />
+    </>
   );
 }
