@@ -7,6 +7,7 @@ import CartPage from './pages/CartPage.jsx';
 import OrderPage from './pages/OrderPage.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import ContactsPage from './pages/ContactsPage.jsx';
+import FavoritesPage from './pages/FavoritesPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 // Маршруты приложения. Layout — общий каркас, страницы выводятся в его <Outlet />.
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/:productId" element={<ProductPage />} />
         <Route path="/category/:categoryId" element={<CatalogPage key="category" />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/order" element={<OrderPage />} />
         <Route path="/account" element={<AccountPage />} />

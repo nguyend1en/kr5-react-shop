@@ -6,7 +6,14 @@
     <title>PINOUT — электронные компоненты для мейкеров</title>
     <meta name="description" content="PINOUT — магазин электронных компонентов: ESP32, Arduino, Raspberry Pi, датчики, дисплеи и готовые наборы. SPA на React — КР №5." />
     <meta name="theme-color" content="#07090d" />
-    <script>document.documentElement.classList.add('js');</script>
+    <script>
+      document.documentElement.classList.add('js');
+      // тема применяется до загрузки React — без вспышки другого фона
+      try {
+        var theme = JSON.parse(localStorage.getItem('pinout-spa-theme'));
+        if (theme) document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
