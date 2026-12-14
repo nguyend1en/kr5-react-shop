@@ -9,7 +9,6 @@ const NAV = [
   { to: '/catalog', label: 'Каталог' },
   { to: '/#kits', label: 'Наборы', hash: true },
   { to: '/favorites', label: 'Избранное' },
-  { to: '/order', label: 'Заявка' },
   { to: '/contacts', label: 'Контакты' },
 ];
 
