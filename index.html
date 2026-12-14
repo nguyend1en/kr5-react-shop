@@ -1,13 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>kr5</title>
+    <title>PINOUT — магазин электроники (SPA на React)</title>
+    <meta name="description" content="PINOUT: ESP32, Arduino, Raspberry Pi, датчики и наборы. Учебное SPA на React — КР №5." />
+    <meta name="theme-color" content="#07090d" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap" />
+    <script>
+      // тема применяется до загрузки React — без вспышки светлого фона
+      try {
+        var theme = JSON.parse(localStorage.getItem('pinout-spa-theme'));
+        if (theme) document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Для работы магазина включите JavaScript.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
