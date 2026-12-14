@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useProducts } from '../hooks/useProducts.js';
 import { useShop } from '../hooks/useShop.js';
-import CatalogControls from '../components/CatalogControls.jsx';
+import CatalogControls, { CatalogFilters } from '../components/CatalogControls.jsx';
 import ProductList from '../components/ProductList.jsx';
 import Pagination from '../components/Pagination.jsx';
-import { EmptyState, ErrorMessage, ProductSkeleton } from '../components/StatusViews.jsx';
+import SvgIcon from '../components/SvgIcon.jsx';
+import { Breadcrumbs, EmptyState, ErrorMessage, ProductSkeleton } from '../components/StatusViews.jsx';
 import { dataSource } from '../api/productsApi.js';
 import {
-  CATEGORIES, SORT_OPTIONS, filterProducts, getCategoryTitle, paginate, plural, sortProducts,
+  CATEGORIES, DEFAULT_FILTERS, filterProducts, isSort, paginate, plural, sortProducts,
 } from '../utils/productUtils.js';
-
-const DEFAULT_FILTERS = { query: '', category: 'all', sort: 'default', onlyAvailable: false };
 
 // начальные фильтры из адреса: /catalog?q=esp&category=mcu&sort=price-asc
 function filtersFromParams(params) {
@@ -20,29 +19,31 @@ function filtersFromParams(params) {
   return {
     ...DEFAULT_FILTERS,
     query: params.get('q') ?? '',
-    category: CATEGORIES.some((item) => item.id === category) ? category : 'all',
-    sort: SORT_OPTIONS.some((item) => item.value === sort) ? sort : 'default',
+    category: CATEGORIES[category] ? category : 'all',
+    sort: isSort(sort) ? sort : 'default',
+    onlyFavs: params.has('favorites'),
   };
 }
 
-// Каталог. mode="favorites" — страница избранного, на маршруте /category/:categoryId
-// категория берётся из параметра маршрута.
-export default function CatalogPage({ mode = 'catalog' }) {
+// Каталог. На маршруте /category/:categoryId категория берётся из параметра маршрута.
+export default function CatalogPage() {
   const { categoryId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { products, loading, error, reload } = useProducts();
   const { favorites } = useShop();
 
   const [filters, setFilters] = useState(() => filtersFromParams(searchParams));
-  // номер страницы привязан к категории: при переходе в другую категорию — первая страница
+  // номер страницы привязан к категории: в другой категории — снова первая страница
   const [pageState, setPageState] = useState({ scope: categoryId, number: 1 });
   const page = pageState.scope === categoryId ? pageState.number : 1;
-  const setPage = (number) => setPageState({ scope: categoryId, number });
+  const setPage = (number) => {
+    setPageState({ scope: categoryId, number });
+    document.getElementById('catalog-title')?.scrollIntoView({ block: 'start' });
+  };
 
-  const fixedCategory = categoryId ? CATEGORIES.find((item) => item.id === categoryId) : null;
-  const isFavorites = mode === 'favorites';
+  const fixedCategory = categoryId && CATEGORIES[categoryId] ? categoryId : null;
 
-  // выбор пользователя записывается в адрес — ссылку на результат можно отправить
+  // выбор записывается в адрес (?q=…&category=…&sort=…), остальные параметры сохраняются
   useEffect(() => {
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
@@ -54,92 +55,92 @@ export default function CatalogPage({ mode = 'catalog' }) {
     }, { replace: true });
   }, [filters, fixedCategory, setSearchParams]);
 
-  const visible = useMemo(() => {
-    const filtered = filterProducts(products, {
-      query: filters.query,
-      category: fixedCategory ? fixedCategory.id : filters.category,
-      onlyAvailable: filters.onlyAvailable,
-      favoriteIds: isFavorites ? favorites : null,
-    });
-    return sortProducts(filtered, filters.sort);
-  }, [products, filters, fixedCategory, isFavorites, favorites]);
+  const list = useMemo(() => {
+    const active = fixedCategory ? { ...filters, category: fixedCategory } : filters;
+    return sortProducts(filterProducts(products, active, favorites), filters.sort);
+  }, [products, filters, fixedCategory, favorites]);
+  const { pages, current, items } = paginate(list, page);
 
-  const { pages, current, items } = paginate(visible, page);
-
-  function updateFilters(changes) {
+  function update(changes) {
     setFilters((prev) => ({ ...prev, ...changes }));
-    setPage(1);
+    setPageState({ scope: categoryId, number: 1 });
   }
 
-  function resetFilters() {
+  function reset() {
     setFilters(DEFAULT_FILTERS);
-    setPage(1);
+    setPageState({ scope: categoryId, number: 1 });
   }
 
   if (categoryId && !fixedCategory) {
     return (
-      <section className="container page">
+      <>
+        <Breadcrumbs items={[{ to: '/', label: 'Главная' }, { to: '/catalog', label: 'Каталог' }, { label: 'Категория не найдена' }]} />
         <EmptyState titleAs="h1" title="Категория не найдена" text={`Категории «${categoryId}» нет в каталоге.`} action={{ to: '/catalog', label: 'Перейти в каталог' }} />
-      </section>
+      </>
     );
   }
 
-  let title = 'Каталог';
-  if (fixedCategory) title = fixedCategory.title;
-  else if (isFavorites) title = 'Избранное';
-  else if (filters.category !== 'all') title = getCategoryTitle(filters.category);
+  const categoryTitle = fixedCategory || filters.category !== 'all' ? CATEGORIES[fixedCategory || filters.category] : null;
+  let emptyText = 'Под выбранные фильтры не подошёл ни один товар. Попробуйте ослабить условия.';
+  if (filters.onlyFavs && favorites.length === 0) emptyText = 'В избранном пока пусто. Нажмите на сердечко у товара, чтобы сохранить его.';
+  else if (filters.query) emptyText = `По запросу «${filters.query}» с выбранными фильтрами ничего нет. Попробуйте другое слово или сбросьте фильтры.`;
+
+  const crumbs = fixedCategory
+    ? [{ to: '/', label: 'Главная' }, { to: '/catalog', label: 'Каталог' }, { label: CATEGORIES[fixedCategory] }]
+    : [{ to: '/', label: 'Главная' }, { label: 'Каталог' }];
 
   return (
-    <section className="container page" aria-labelledby="catalog-title">
-      <nav className="breadcrumbs" aria-label="Хлебные крошки">
-        <Link to="/">Главная</Link>
-        {(fixedCategory || isFavorites) && <Link to="/catalog">Каталог</Link>}
-        <span aria-current="page">{title}</span>
-      </nav>
+    <>
+      <Breadcrumbs items={crumbs} />
+      <h1 className="page-title">{fixedCategory ? CATEGORIES[fixedCategory] : 'Каталог компонентов'}</h1>
 
-      <div className="page__head">
-        <h1 className="page__title" id="catalog-title">{title}</h1>
-        {fixedCategory && <p className="page__lead">{fixedCategory.text}</p>}
-        {isFavorites && <p className="page__lead">Товары, отмеченные сердечком. Список хранится в браузере.</p>}
+      <div className="catalog-layout">
+        <CatalogFilters filters={filters} onChange={update} onReset={reset} lockCategory={Boolean(fixedCategory)} />
+
+        <section className="catalog" aria-labelledby="catalog-title">
+          <CatalogControls filters={filters} onChange={update} />
+
+          <div className="catalog__toolbar">
+            <h2 className="catalog__title" id="catalog-title">{categoryTitle || 'Все товары'}</h2>
+            <p className="catalog__count" role="status">
+              {loading ? 'Загрузка…' : `Найдено: ${list.length} ${plural(list.length, ['товар', 'товара', 'товаров'])}`}
+            </p>
+            <button className="catalog__fav-filter" type="button" aria-pressed={filters.onlyFavs}
+              aria-controls="catalog-grid" onClick={() => update({ onlyFavs: !filters.onlyFavs })}>
+              <SvgIcon id="icon-heart" size={18} /> Только избранное <span className="catalog__fav-count fav-count">{favorites.length}</span>
+            </button>
+          </div>
+
+          <p className="catalog__source">Источник данных: {dataSource === 'backend' ? 'сервер Go (backend API)' : 'products.json (mock API)'}</p>
+
+          {loading && <ProductSkeleton />}
+          {!loading && error && <ErrorMessage message={error} onRetry={reload} />}
+          {!loading && !error && list.length === 0 && (
+            <div className="catalog-empty">
+              <p className="catalog-empty__icon" aria-hidden="true">∅</p>
+              <h3 className="catalog-empty__title">Ничего не найдено</h3>
+              <p className="catalog-empty__text">{emptyText}</p>
+              <div className="catalog-empty__actions">
+                <button className="button button--primary" type="button" onClick={reset}>Сбросить фильтры</button>
+              </div>
+              <p className="catalog-empty__hint">Часто ищут:</p>
+              <ul className="catalog-empty__chips">
+                {['ESP32', 'Raspberry', 'Датчик', 'Arduino'].map((query) => (
+                  <li key={query}>
+                    <button className="catalog-empty__chip" type="button" onClick={() => { setFilters({ ...DEFAULT_FILTERS, query }); setPageState({ scope: categoryId, number: 1 }); }}>{query}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!loading && !error && list.length > 0 && (
+            <>
+              <ProductList products={items} id="catalog-grid" />
+              <Pagination pages={pages} current={current} onChange={setPage} />
+            </>
+          )}
+        </section>
       </div>
-
-      {fixedCategory && (
-        <ul className="chips" aria-label="Другие категории">
-          {CATEGORIES.map((category) => (
-            <li key={category.id}>
-              <Link className={`chip${category.id === fixedCategory.id ? ' chip--active' : ''}`} to={`/category/${category.id}`}
-                aria-current={category.id === fixedCategory.id ? 'page' : undefined}>{category.title}</Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <CatalogControls filters={filters} onChange={updateFilters} onReset={resetFilters} showCategory={!fixedCategory && !isFavorites} />
-
-      <div className="catalog__bar">
-        <p className="catalog__count" role="status">
-          {loading ? 'Загрузка…' : `Найдено: ${visible.length} ${plural(visible.length, ['товар', 'товара', 'товаров'])}`}
-        </p>
-        <p className="catalog__source">Источник данных: {dataSource === 'backend' ? 'backend API' : 'products.json (mock)'}</p>
-      </div>
-
-      {loading && <ProductSkeleton />}
-      {!loading && error && <ErrorMessage message={error} onRetry={reload} />}
-      {!loading && !error && visible.length === 0 && (
-        isFavorites && favorites.length === 0
-          ? <EmptyState title="В избранном пусто" text="Нажмите на сердечко у товара, чтобы сохранить его." action={{ to: '/catalog', label: 'Перейти в каталог' }} />
-          : (
-            <EmptyState title="Ничего не найдено" text={filters.query ? `По запросу «${filters.query}» товаров нет. Попробуйте другое слово.` : 'Под выбранные условия не подошёл ни один товар.'}>
-              <button className="button button--primary" type="button" onClick={resetFilters}>Сбросить фильтры</button>
-            </EmptyState>
-          )
-      )}
-      {!loading && !error && visible.length > 0 && (
-        <>
-          <ProductList products={items} />
-          <Pagination pages={pages} current={current} onChange={setPage} />
-        </>
-      )}
-    </section>
+    </>
   );
 }

@@ -1,65 +1,100 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useShop } from '../hooks/useShop.js';
-import Icon from './Icon.jsx';
+import { useAccount } from '../hooks/useAccount.js';
+import SvgIcon from './SvgIcon.jsx';
 
 const NAV = [
   { to: '/', label: 'Главная', end: true },
   { to: '/catalog', label: 'Каталог' },
-  { to: '/favorites', label: 'Избранное' },
-  { to: '/order', label: 'Заявка' },
+  { to: '/#kits', label: 'Наборы', hash: true },
+  { to: '/contacts', label: 'Контакты' },
 ];
 
 export default function Header() {
-  const { cartCount, favorites, theme, toggleTheme } = useShop();
-  const { pathname } = useLocation();
-  // меню запоминает, на какой странице его открыли: после перехода оно закрыто
+  const { cartCount } = useShop();
+  const { user } = useAccount();
+  const { pathname, hash } = useLocation();
+  // меню запоминает страницу, на которой его открыли: после перехода оно закрыто
   const [openOn, setOpenOn] = useState(null);
-  const menuOpen = openOn === pathname;
-  const setMenuOpen = (update) => setOpenOn((current) => ((typeof update === 'function' ? update(current === pathname) : update) ? pathname : null));
+  const menuOpen = openOn === pathname + hash;
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Esc закрывает меню
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpenOn(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
-    <header className="header">
-      <div className="container header__inner">
-        <Link className="logo" to="/" aria-label="PINOUT — на главную">
-          <span className="logo__mark" aria-hidden="true"><Icon name="chip" size={22} /></span>
-          <span className="logo__text">PIN<span>OUT</span></span>
-        </Link>
-
-        <nav className={`nav${menuOpen ? ' nav--open' : ''}`} id="main-nav" aria-label="Основная навигация">
-          {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className="nav__link">
-              {item.label}
-              {item.to === '/favorites' && favorites.length > 0 && <span className="nav__badge">{favorites.length}</span>}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="header__actions">
-          <button
-            className="icon-button"
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
-          >
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
-          <NavLink className="icon-button cart-link" to="/cart" aria-label={`Корзина, товаров: ${cartCount}`}>
-            <Icon name="cart" />
-            {cartCount > 0 && <span className="cart-link__count" aria-hidden="true">{cartCount}</span>}
-          </NavLink>
-          <button
-            className="icon-button menu-button"
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls="main-nav"
-            aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <Icon name={menuOpen ? 'close' : 'menu'} />
-          </button>
+    <>
+      <div className="topbar">
+        <div className="topbar__inner">
+          <p className="topbar__text">Отправка в день заказа до 16:00 · бесплатно от 5 000 ₽</p>
+          <a className="topbar__phone" href="tel:+79251080380">+7 (925) 108-03-80</a>
         </div>
       </div>
-    </header>
+      <header className={`site-header${scrolled ? ' site-header--scrolled' : ''}`} id="top">
+        <div className="site-header__inner">
+          <Link className="site-header__logo" to="/" aria-label="PINOUT — на главную">
+            <svg className="logo-mark" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" focusable="false"><use href="#logo-mark" /></svg>
+            <span className="site-header__name">PIN<span className="site-header__name-accent">OUT</span></span>
+          </Link>
+          <div className="header-actions">
+            <Link className="header-actions__link" to="/cart">
+              <SvgIcon id="icon-bag" size={22} strokeWidth={2} className="header-actions__icon" />
+              <span className="header-actions__text">Корзина</span>
+              <span className="header-actions__count" key={cartCount}>
+                <span className="visually-hidden">, товаров: </span>
+                <span className="header-actions__count-value">{cartCount}</span>
+              </span>
+            </Link>
+            <Link className="header-actions__link" to="/account">
+              <SvgIcon id="icon-user" size={22} strokeWidth={2} className="header-actions__icon" />
+              <span className="header-actions__text">{user ? user.name : 'Войти'}</span>
+            </Link>
+          </div>
+          <nav className={`site-nav${menuOpen ? ' site-nav--open' : ''}`} aria-label="Основная навигация">
+            <button
+              className="site-nav__toggle"
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="site-nav-list"
+              onClick={() => setOpenOn(menuOpen ? null : pathname + hash)}
+            >
+              <span className="site-nav__toggle-icon" aria-hidden="true" />
+              <span className="site-nav__toggle-text">Меню</span>
+            </button>
+            <ul className="site-nav__list" id="site-nav-list">
+              {NAV.map((item) => (
+                <li className="site-nav__item" key={item.to}>
+                  {item.hash ? (
+                    <Link className="site-nav__link" to={item.to}>{item.label}</Link>
+                  ) : (
+                    <NavLink
+                      className={({ isActive }) => `site-nav__link${isActive ? ' site-nav__link--active' : ''}`}
+                      to={item.to}
+                      end={item.end}
+                    >
+                      {item.label}
+                    </NavLink>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+    </>
   );
 }

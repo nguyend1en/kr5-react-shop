@@ -38,9 +38,18 @@ async function request(url, signal) {
   return response.json();
 }
 
+let cache = [];
+
+// последний загруженный каталог (для расчётов без повторного запроса)
+export function getCachedProducts() {
+  return cache;
+}
+
 // все товары
 export async function getProducts({ signal } = {}) {
-  return request(API_URL ? `${API_URL}/products` : MOCK_URL, signal);
+  const products = await request(API_URL ? `${API_URL}/products` : MOCK_URL, signal);
+  cache = products;
+  return products;
 }
 
 // один товар по id; null — товара нет

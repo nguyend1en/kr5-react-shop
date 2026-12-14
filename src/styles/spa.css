@@ -1,0 +1,146 @@
+/* =========================================================
+   КР №5 — дополнения к стилям КР №3–4 для SPA:
+   скелетон загрузки, ошибка загрузки, страница 404,
+   ссылки на странице товара, источник данных.
+   ========================================================= */
+
+/* ----- Скелетон загрузки ----- */
+.skeleton-card {
+  padding: var(--space-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+
+.skeleton {
+  margin-bottom: var(--space-sm);
+  background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-line) 50%, var(--color-surface-2) 75%);
+  background-size: 200% 100%;
+  border-radius: var(--radius-sm);
+  animation: skeleton-shimmer 1.2s linear infinite;
+}
+
+.skeleton--image,
+.skeleton--hero {
+  aspect-ratio: 3 / 2;
+}
+
+.skeleton--hero {
+  border-radius: var(--radius-lg);
+}
+
+.skeleton--line {
+  height: 16px;
+}
+
+.skeleton--short {
+  width: 60%;
+}
+
+.skeleton--button {
+  width: 50%;
+  height: 44px;
+  border-radius: var(--radius-pill);
+}
+
+.product-detail--loading {
+  margin-top: var(--space-lg);
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ----- Ошибка загрузки (на основе пустого состояния каталога) ----- */
+.catalog-empty--error {
+  border-color: rgba(255, 122, 122, 0.45);
+}
+
+.catalog-empty--error .catalog-empty__icon {
+  color: var(--color-danger);
+  background-color: rgba(255, 122, 122, 0.1);
+}
+
+/* ----- Источник данных каталога ----- */
+.catalog__source {
+  margin: 0 0 var(--space-md);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+/* ----- Ссылки под кнопками на странице товара ----- */
+.product-detail__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  margin: var(--space-sm) 0 0;
+}
+
+.product-detail__actions .catalog__fav-filter {
+  min-height: 44px;
+}
+
+.order-summary__secure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.order-summary__secure svg {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+/* ----- Страница 404 ----- */
+.not-found {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xl) 0 var(--space-2xl);
+  text-align: center;
+}
+
+.not-found__code {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 22vw, 10rem);
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--color-accent);
+  text-shadow: 0 0 40px var(--color-accent-glow);
+}
+
+.not-found .page-title {
+  margin: 0;
+}
+
+.not-found__text {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.not-found__text code {
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+}
+
+.not-found__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

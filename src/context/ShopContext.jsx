@@ -1,26 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ShopContext } from './shopContextObject.js';
+import { ShopContext } from './contexts.js';
 import { readStorage, writeStorage } from '../utils/storage.js';
-import { MAX_QTY } from '../utils/cartUtils.js';
+import { DELIVERY, MAX_QTY, PROMOS } from '../utils/cartUtils.js';
 
-// Общее состояние магазина: корзина, избранное, промокод, тема.
-// Хранится в контексте, чтобы шапка, каталог и корзина видели одни данные,
+// Общее состояние магазина: корзина, избранное, доставка и промокод.
+// Хранится в контексте, чтобы шапка, каталог, корзина и оформление видели одни данные,
 // и синхронизируется с localStorage.
+const KEYS = { cart: 'pinout-spa-cart', favorites: 'pinout-spa-favorites', checkout: 'pinout-spa-checkout' };
 
-const KEYS = {
-  cart: 'pinout-spa-cart',
-  favorites: 'pinout-spa-favorites',
-  promo: 'pinout-spa-promo',
-  theme: 'pinout-spa-theme',
-};
+function readCheckout() {
+  const state = readStorage(KEYS.checkout, {});
+  return {
+    delivery: DELIVERY[state.delivery] ? state.delivery : 'courier',
+    promo: PROMOS[state.promo] ? state.promo : '',
+  };
+}
 
 export function ShopProvider({ children }) {
   const [cart, setCart] = useState(() => readStorage(KEYS.cart, []));
   const [favorites, setFavorites] = useState(() => readStorage(KEYS.favorites, []));
-  const [promo, setPromo] = useState(() => readStorage(KEYS.promo, ''));
-  const [theme, setTheme] = useState(() => readStorage(KEYS.theme, 'dark'));
+  const [checkout, setCheckout] = useState(readCheckout);
 
-  // любое изменение состояния сразу сохраняется в браузере
+  // любое изменение сразу сохраняется в браузере
   useEffect(() => {
     writeStorage(KEYS.cart, cart);
   }, [cart]);
@@ -28,48 +29,36 @@ export function ShopProvider({ children }) {
     writeStorage(KEYS.favorites, favorites);
   }, [favorites]);
   useEffect(() => {
-    writeStorage(KEYS.promo, promo);
-  }, [promo]);
-  useEffect(() => {
-    writeStorage(KEYS.theme, theme);
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    writeStorage(KEYS.checkout, checkout);
+  }, [checkout]);
 
-  const addToCart = useCallback((id) => {
+  // добавить товар: возвращает false, если достигнут лимит 10 штук
+  const addToCart = useCallback((id, count = 1) => {
+    let added = true;
     setCart((items) => {
       const found = items.find((item) => item.id === id);
-      if (!found) return [...items, { id, qty: 1 }];
-      return items.map((item) => (item.id === id ? { ...item, qty: Math.min(MAX_QTY, item.qty + 1) } : item));
+      if (!found) return [...items, { id, qty: Math.min(count, MAX_QTY) }];
+      if (found.qty >= MAX_QTY) {
+        added = false;
+        return items;
+      }
+      return items.map((item) => (item.id === id ? { ...item, qty: Math.min(MAX_QTY, item.qty + count) } : item));
     });
+    return added;
   }, []);
 
   const setQty = useCallback((id, qty) => {
-    const value = Math.min(MAX_QTY, Math.max(1, qty));
+    const value = Math.min(MAX_QTY, Math.max(1, qty || 1));
     setCart((items) => items.map((item) => (item.id === id ? { ...item, qty: value } : item)));
   }, []);
 
-  const removeFromCart = useCallback((id) => {
-    setCart((items) => items.filter((item) => item.id !== id));
-  }, []);
-
-  const restoreItem = useCallback((item, index) => {
-    setCart((items) => {
-      const copy = [...items];
-      copy.splice(index, 0, item);
-      return copy;
-    });
-  }, []);
-
-  const clearCart = useCallback(() => {
-    setCart([]);
-    setPromo('');
-  }, []);
-
+  const removeFromCart = useCallback((id) => setCart((items) => items.filter((item) => item.id !== id)), []);
+  const replaceCart = useCallback((items) => setCart(items), []);
   const toggleFavorite = useCallback((id) => {
     setFavorites((ids) => (ids.includes(id) ? ids.filter((fav) => fav !== id) : [...ids, id]));
   }, []);
-
-  const toggleTheme = useCallback(() => setTheme((value) => (value === 'dark' ? 'light' : 'dark')), []);
+  const setDelivery = useCallback((delivery) => setCheckout((state) => ({ ...state, delivery })), []);
+  const setPromo = useCallback((promo) => setCheckout((state) => ({ ...state, promo })), []);
 
   const value = useMemo(() => ({
     cart,
@@ -77,15 +66,13 @@ export function ShopProvider({ children }) {
     addToCart,
     setQty,
     removeFromCart,
-    restoreItem,
-    clearCart,
+    replaceCart,
     favorites,
     toggleFavorite,
-    promo,
+    checkout,
+    setDelivery,
     setPromo,
-    theme,
-    toggleTheme,
-  }), [cart, addToCart, setQty, removeFromCart, restoreItem, clearCart, favorites, toggleFavorite, promo, theme, toggleTheme]);
+  }), [cart, addToCart, setQty, removeFromCart, replaceCart, favorites, toggleFavorite, checkout, setDelivery, setPromo]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

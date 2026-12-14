@@ -1,14 +1,10 @@
 import ProductCard from './ProductCard.jsx';
 
-// Список карточек: key = id товара, чтобы React правильно обновлял элементы.
-export default function ProductList({ products, columns = 3 }) {
+// Сетка карточек; key = id товара, чтобы React правильно обновлял элементы.
+export default function ProductList({ products, id }) {
   return (
-    <ul className={`product-grid${columns === 4 ? ' product-grid--4' : ''}`}>
-      {products.map((product) => (
-        <li key={product.id}>
-          <ProductCard product={product} />
-        </li>
-      ))}
-    </ul>
+    <div className="products-grid" id={id}>
+      {products.map((product) => <ProductCard key={product.id} product={product} />)}
+    </div>
   );
 }
